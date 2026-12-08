@@ -1,0 +1,25 @@
+# Slack App 設定檔
+# 到 https://api.slack.com/apps?new_app=1 → 「From a manifest」→ 選工作區 → 貼上這整份內容。
+# 這個 App 只會「讀取」你本人看得到的頻道、私訊與檔案，不會發訊息，也沒有機器人。
+display_information:
+  name: Slack 訊息存檔
+  description: 把我看得到的 Slack 訊息與附件保存到自己的電腦。
+  background_color: "#0b1f4b"
+features: {}
+oauth_config:
+  scopes:
+    user:
+      - channels:history   # 讀取公開頻道訊息
+      - channels:read      # 列出公開頻道
+      - groups:history     # 讀取私人頻道訊息
+      - groups:read        # 列出私人頻道
+      - im:history         # 讀取私訊
+      - im:read            # 列出私訊
+      - mpim:history       # 讀取群組私訊
+      - mpim:read          # 列出群組私訊
+      - users:read         # 顯示成員名稱
+      - files:read         # 下載附件
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slack 訊息存檔</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="gate" class="gate">
+  <h2>Slack 訊息存檔</h2>
+  <p id="gateMsg">正在啟動⋯</p>
+</div>
+
+<div id="setup" class="gate hide">
+  <h2>連接你的 Slack</h2>
+  <p>這個 App 用你自己建立的 Slack App 權杖讀取訊息，訊息只會存在這台電腦的 <code id="rootPath">~/SlackArchive</code>。</p>
+  <ol>
+    <li>打開 <a href="https://api.slack.com/apps?new_app=1" target="_blank">api.slack.com/apps</a>，選「From a manifest」，挑你的工作區。</li>
+    <li>貼上專案裡 <code>slack-app-manifest.yml</code> 的內容，按「Create」。</li>
+    <li>左側選「OAuth &amp; Permissions」，按「Install to Workspace」並允許。</li>
+    <li>複製「User OAuth Token」（<code>xoxp-</code> 開頭），貼到下面。</li>
+  </ol>
+  <form id="tokenForm">
+    <label for="tokenIn" class="mini">User OAuth Token</label>
+    <input id="tokenIn" type="password" placeholder="xoxp-..." autocomplete="off" spellcheck="false">
+    <p id="tokenErr" class="err"></p>
+    <button class="pri" id="tokenBtn">連接</button>
+    <button type="button" id="tokenCancel" class="hide">取消</button>
+  </form>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <h1>Slack 訊息存檔</h1>
+  <div class="who" id="who"></div>
+  <div class="stat">已存 <b id="sCount">0</b> 則</div>
+  <div class="stat">上次同步 <b id="sLast">—</b></div>
+  <div class="stat" id="sNow"></div>
+  <button id="syncBtn" class="pri">立即同步</button>
+</header>
+<main>
+<aside>
+  <details id="chBox">
+    <summary><h2>記錄的頻道</h2><small class="mini" id="chSum"></small></summary>
+    <p style="margin:6px 0"><button class="link" id="toggleAll">全選／全不選</button></p>
+    <div id="chList" class="mini">尚未同步頻道清單。</div>
+  </details>
+
+  <details open style="margin-top:12px">
+    <summary><h2>附件下載</h2><small class="mini" id="dlSum"></small></summary>
+    <label class="ch"><input type="checkbox" id="dlOn"><span>同步時自動下載新附件</span></label>
+    <div class="mini">
+      <p style="margin:8px 0 2px">要下載的檔案類型</p>
+      <label class="ch"><input type="checkbox" data-k="image"><span>圖片</span></label>
+      <label class="ch"><input type="checkbox" data-k="pdf"><span>PDF</span></label>
+      <label class="ch"><input type="checkbox" data-k="office"><span>Office 文件（Word、Excel、PPT）</span></label>
+      <label class="ch"><input type="checkbox" data-k="video"><span>影片</span></label>
+      <label class="ch"><input type="checkbox" data-k="other"><span>其他檔案</span></label>
+      <label>單一檔案大小上限<br>
+        <select id="dlMax"><option value="1">1 MB</option><option value="5">5 MB</option><option value="10">10 MB</option><option value="25">25 MB</option><option value="100">100 MB</option><option value="0">不限</option></select>
+      </label>
+      <p style="margin:10px 0 6px"><button id="dlAll">下載存檔中現有的附件</button></p>
+      <p id="dlUse"></p>
+      <p>沒有自動下載的附件，也可以在訊息旁按「下載」單獨下載。</p>
+    </div>
+  </details>
+
+  <details style="margin-top:12px">
+    <summary><h2>設定</h2></summary>
+    <label class="mini">自動同步間隔<br>
+      <select id="interval"><option value="5">每 5 分鐘</option><option value="10">每 10 分鐘</option><option value="30">每 30 分鐘</option><option value="60">每 60 分鐘</option></select>
+    </label>
+    <label class="ch" style="margin-top:8px"><input type="checkbox" id="loginOn"><span>開機時自動在背景啟動</span></label>
+    <p class="mini">存檔位置：<code id="rootPath2">~/SlackArchive</code><br><button class="link" id="openDir">在資料夾中顯示</button></p>
+    <p class="mini">Slack 連線：<span id="teamName"></span><br><button class="link" id="changeToken">更換權杖</button></p>
+    <p class="mini">關閉視窗後 App 會留在系統匣／選單列繼續同步；要完全結束請從那裡選「結束」。</p>
+  </details>
+</aside>
+
+<section class="work">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="search" aria-selected="true">搜尋與匯出</button>
+    <button role="tab" data-t="kw">關鍵字提醒 <span id="kwBadge"></span></button>
+  </div>
+
+  <div class="pane on" id="p-search">
+    <div class="row">
+      <input type="search" id="q" placeholder="搜尋全部存檔（空白分隔多個關鍵字，也會搜尋附件檔名）">
+      <select id="fCh"><option value="">所有頻道</option></select>
+      <select id="fUser"><option value="">所有人</option></select>
+    </div>
+    <div class="row">
+      <label class="mini">從 <input type="date" id="fFrom"></label>
+      <label class="mini">到 <input type="date" id="fTo"></label>
+      <span class="mini" id="resInfo"></span>
+      <span style="flex:1"></span>
+      <select id="expFmt"><option value="csv">CSV（Excel 可開）</option><option value="md">Markdown</option><option value="json">JSON</option></select>
+      <button id="expBtn">匯出這些結果</button>
+    </div>
+    <div id="results"></div>
+  </div>
+
+  <div class="pane" id="p-kw">
+    <form class="row" id="kwForm">
+      <input id="kwIn" placeholder="新增關鍵字，例如：meeting、報價、緊急" style="flex:1 1 240px">
+      <button class="pri">新增</button>
+      <button type="button" id="kwTest">測試通知</button>
+    </form>
+    <div id="kwChips"></div>
+    <p class="mini">同步時，若新訊息含有任一關鍵字，會跳出桌面通知並記錄在下方。第一次建立存檔時不會通知舊訊息。</p>
+    <div class="row"><h3 style="font-size:16px;flex:1">提醒紀錄</h3><button id="kwClear">全部標為已讀</button></div>
+    <div id="kwHits"></div>
+  </div>
+</section>
+</main>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>
